@@ -9,16 +9,93 @@
   let supabaseClient = null;
   let isAdmin = false;
   let editingToolId = null;
+  let checkingMembership = false;
 
   function message(text, target = "loginMessage") {
-    $(target).textContent = text || "";
+    const element = $(target);
+    if (element) element.textContent = text || "";
   }
 
   function resetToolForm() {
     editingToolId = null;
     $("toolForm").reset();
-    $("toolForm").querySelector('button[type="submit"]').textContent = "إضافة الأداة";
+    $("toolForm").querySelector('button[type="submit"]').textContent =
+      "إضافة الأداة";
     $("cancelEdit").classList.add("hidden");
+  }
+
+  function clearTools() {
+    $("toolsGrid").innerHTML = "";
+    $("toolCount").textContent = "";
+  }
+
+  function showLogin() {
+    isAdmin = false;
+    clearTools();
+    toolsView.classList.add("hidden");
+    loginView.classList.remove("hidden");
+    $("signOut").classList.add("hidden");
+    $("adminToggle").classList.add("hidden");
+    adminPanel.classList.add("hidden");
+    $("linkDiscordButton")?.classList.add("hidden");
+  }
+
+  async function checkDiscordMembership() {
+    const { data, error } = await supabaseClient.auth.getSession();
+
+    if (error || !data.session?.access_token) {
+      throw new Error("انتهت جلسة تسجيل الدخول.");
+    }
+
+    const response = await fetch("/api/check-membership", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${data.session.access_token}`,
+        "Content-Type": "application/json"
+      }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "تعذر التحقق من العضوية.");
+    }
+
+    return result;
+  }
+
+  function createDiscordLinkButton() {
+    let button = $("linkDiscordButton");
+
+    if (button) return button;
+
+    button = document.createElement("button");
+    button.id = "linkDiscordButton";
+    button.type = "button";
+    button.textContent = "ربط حساب Discord";
+
+    $("toolsMessage").after(button);
+
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "جاري ربط الحساب...";
+
+      const { error } = await supabaseClient.auth.linkIdentity({
+        provider: "discord",
+        options: {
+          redirectTo: window.location.origin,
+          scopes: "identify"
+        }
+      });
+
+      if (error) {
+        message("تعذر ربط Discord: " + error.message, "toolsMessage");
+        button.disabled = false;
+        button.textContent = "ربط حساب Discord";
+      }
+    });
+
+    return button;
   }
 
   async function loadTools() {
@@ -79,20 +156,25 @@
         const edit = document.createElement("button");
         edit.className = "small-btn";
         edit.textContent = "تعديل";
+
         edit.addEventListener("click", () => {
           editingToolId = tool.id;
           $("toolName").value = tool.name || "";
           $("toolDescription").value = tool.description || "";
           $("toolImage").value = tool.image_url || "";
           $("toolDownload").value = tool.download_url || "";
-          $("toolForm").querySelector('button[type="submit"]').textContent = "حفظ التعديلات";
+
+          $("toolForm").querySelector('button[type="submit"]').textContent =
+            "حفظ التعديلات";
+
           $("cancelEdit").classList.remove("hidden");
-          $("adminPanel").scrollIntoView({ behavior: "smooth" });
+          adminPanel.scrollIntoView({ behavior: "smooth" });
         });
 
         const remove = document.createElement("button");
         remove.className = "danger-btn";
         remove.textContent = "حذف";
+
         remove.addEventListener("click", async () => {
           if (!confirm(`هل تريد حذف الأداة "${tool.name}"؟`)) return;
 
@@ -129,7 +211,10 @@
       .order("added_at", { ascending: true });
 
     if (error) {
-      message("تعذر تحميل قائمة المدراء: " + error.message, "adminUsersMessage");
+      message(
+        "تعذر تحميل قائمة المدراء: " + error.message,
+        "adminUsersMessage"
+      );
       return;
     }
 
@@ -158,7 +243,10 @@
           .eq("user_id", admin.user_id);
 
         if (error) {
-          message("تعذر إزالة المدير: " + error.message, "adminUsersMessage");
+          message(
+            "تعذر إزالة المدير: " + error.message,
+            "adminUsersMessage"
+          );
           return;
         }
 
@@ -171,49 +259,85 @@
     }
   }
 
-async function checkDiscordMembership() {
-  const { data: sessionData } =
-    await supabaseClient.auth.getSession();
-
-  const token = sessionData.session?.access_token;
-
-  if (!token) {
-    return { isMember: false };
-  }
-
-  const response = await fetch("/api/check-membership", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${token}`,
-      "Content-Type": "application/json"
-    }
-  });
-
-  if (!response.ok) {
-    throw new Error("تعذر التحقق من عضوية Discord.");
-  }
-
-  return await response.json();
-}
-
   async function showSignedIn(user) {
+    if (checkingMembership) return;
+
+    checkingMembership = true;
+
     loginView.classList.add("hidden");
     toolsView.classList.remove("hidden");
     $("signOut").classList.remove("hidden");
-    message("");
 
-    const { data, error } = await supabaseClient.rpc("is_admin");
+    isAdmin = false;
+    clearTools();
 
-    isAdmin = !error && data === true;
-
-    $("adminToggle").classList.toggle("hidden", !isAdmin);
+    $("adminToggle").classList.add("hidden");
     adminPanel.classList.add("hidden");
 
-    if (isAdmin) {
-      await loadAdmins();
-    }
+    message(
+      "جاري التحقق من عضويتك في سيرفر Discord...",
+      "toolsMessage"
+    );
 
-    await loadTools();
+    try {
+      const result = await checkDiscordMembership();
+
+      if (!result.isMember) {
+        isAdmin = false;
+        clearTools();
+        $("adminToggle").classList.add("hidden");
+
+        if (result.reason === "discord_not_linked") {
+          message(
+            "اربط حساب Discord أولاً حتى نتحقق من عضويتك.",
+            "toolsMessage"
+          );
+
+          const button = createDiscordLinkButton();
+          button.disabled = false;
+          button.textContent = "ربط حساب Discord";
+          button.classList.remove("hidden");
+        } else {
+          message(
+            "يجب أن تكون عضواً في سيرفرنا حتى تتمكن من مشاهدة الأدوات.",
+            "toolsMessage"
+          );
+
+          $("linkDiscordButton")?.classList.add("hidden");
+        }
+
+        return;
+      }
+
+      $("linkDiscordButton")?.classList.add("hidden");
+
+      const { data, error } = await supabaseClient.rpc("is_admin");
+
+      isAdmin = !error && data === true;
+
+      $("adminToggle").classList.toggle("hidden", !isAdmin);
+
+      if (isAdmin) {
+        await loadAdmins();
+      }
+
+      await loadTools();
+
+    } catch (error) {
+      isAdmin = false;
+      clearTools();
+      $("adminToggle").classList.add("hidden");
+
+      message(
+        "تعذر التحقق من عضويتك. حاول تسجيل الخروج والدخول مجدداً.",
+        "toolsMessage"
+      );
+
+      console.error(error);
+
+    } finally {
+      checkingMembership = false;
+    }
   }
 
   async function signIn(provider) {
@@ -224,20 +348,28 @@ async function checkDiscordMembership() {
 
     const { error } = await supabaseClient.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: window.location.origin }
+      options: {
+        redirectTo: window.location.origin,
+        scopes: provider === "discord" ? "identify" : undefined
+      }
     });
 
-    if (error) message("تعذر تسجيل الدخول: " + error.message);
+    if (error) {
+      message("تعذر تسجيل الدخول: " + error.message);
+    }
   }
 
   async function init() {
-    if (!window.SUPABASE_URL?.startsWith("https://") ||
-        !window.SUPABASE_ANON_KEY) {
+    if (
+      !window.SUPABASE_URL?.startsWith("https://") ||
+      !window.SUPABASE_ANON_KEY
+    ) {
       message("تأكد من إعداد config.js.");
       return;
     }
 
     const { createClient } = window.supabase;
+
     supabaseClient = createClient(
       window.SUPABASE_URL,
       window.SUPABASE_ANON_KEY
@@ -258,12 +390,8 @@ async function checkDiscordMembership() {
       if (session?.user) {
         Promise.resolve().then(() => showSignedIn(session.user));
       } else {
-        isAdmin = false;
-        toolsView.classList.add("hidden");
-        loginView.classList.remove("hidden");
-        $("signOut").classList.add("hidden");
-        $("adminToggle").classList.add("hidden");
-        adminPanel.classList.add("hidden");
+        checkingMembership = false;
+        showLogin();
       }
     });
   }
@@ -272,7 +400,9 @@ async function checkDiscordMembership() {
   $("discordLogin").addEventListener("click", () => signIn("discord"));
 
   $("signOut").addEventListener("click", async () => {
-    if (supabaseClient) await supabaseClient.auth.signOut();
+    if (supabaseClient) {
+      await supabaseClient.auth.signOut();
+    }
   });
 
   $("adminToggle").addEventListener("click", () => {
@@ -308,7 +438,13 @@ async function checkDiscordMembership() {
       return;
     }
 
-    message(editingToolId ? "تم تعديل الأداة بنجاح." : "تمت إضافة الأداة بنجاح.", "adminMessage");
+    message(
+      editingToolId
+        ? "تم تعديل الأداة بنجاح."
+        : "تمت إضافة الأداة بنجاح.",
+      "adminMessage"
+    );
+
     resetToolForm();
     await loadTools();
   });
@@ -319,7 +455,9 @@ async function checkDiscordMembership() {
     if (!isAdmin) return;
 
     const userId = $("newAdminId").value.trim();
-    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    const uuidPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
     if (!uuidPattern.test(userId)) {
       message("تأكد من صحة User ID.", "adminUsersMessage");
