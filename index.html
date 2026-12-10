@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#08090d">
+  <title>GRoupDark | Digital Tools</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#">GRoup<span>Dark</span></a>
+    <button id="signOut" class="small-btn hidden">تسجيل الخروج</button>
+  </header>
+
+  <main>
+    <section id="loginView" class="login-wrap">
+      <div class="glow"></div>
+      <p class="eyebrow">DIGITAL TOOLS LIBRARY</p>
+      <h1>مرحباً بك في <span>GRoupDark</span></h1>
+      <p class="muted">سجّل الدخول للوصول إلى مكتبة الأدوات الرقمية.</p>
+      <div class="login-card">
+        <button id="googleLogin" class="oauth google">المتابعة باستخدام Google</button>
+        <button id="discordLogin" class="oauth discord">المتابعة باستخدام Discord</button>
+        <p id="loginMessage" class="message" aria-live="polite"></p>
+      </div>
+      <p class="tiny">بتسجيل الدخول، أنت توافق على استخدام الموقع وفق شروطه.</p>
+    </section>
+
+    <section id="toolsView" class="hidden">
+      <div class="hero">
+        <p class="eyebrow">WELCOME TO GROUPDARK</p>
+        <h1>مكتبة <span>الأدوات الرقمية</span></h1>
+        <p class="muted">اكتشف الأدوات والبرامج المتاحة للتحميل.</p>
+      </div>
+      <div class="section-head">
+        <h2>الأدوات المتاحة</h2>
+        <span id="toolCount" class="count">0 أدوات</span>
+      </div>
+      <div id="toolsGrid" class="tools-grid"></div>
+      <p id="toolsMessage" class="message"></p>
+    </section>
+  </main>
+  <footer>GRoupDark <span>•</span> DIGITAL TOOLS</footer>
+</body>
+</html>
