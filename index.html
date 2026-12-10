@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -13,7 +14,10 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#">GRoup<span>Dark</span></a>
-    <button id="signOut" class="small-btn hidden">تسجيل الخروج</button>
+    <div>
+      <button id="adminToggle" class="small-btn hidden">لوحة التحكم</button>
+      <button id="signOut" class="small-btn hidden">تسجيل الخروج</button>
+    </div>
   </header>
 
   <main>
@@ -25,9 +29,9 @@
       <div class="login-card">
         <button id="googleLogin" class="oauth google">المتابعة باستخدام Google</button>
         <button id="discordLogin" class="oauth discord">المتابعة باستخدام Discord</button>
-        <p id="loginMessage" class="message" aria-live="polite"></p>
+        <p id="loginMessage" class="message"></p>
       </div>
-      <p class="tiny">بتسجيل الدخول، أنت توافق على استخدام الموقع وفق شروطه.</p>
+      <p class="tiny">GRoupDark Digital Tools</p>
     </section>
 
     <section id="toolsView" class="hidden">
@@ -36,6 +40,37 @@
         <h1>مكتبة <span>الأدوات الرقمية</span></h1>
         <p class="muted">اكتشف الأدوات والبرامج المتاحة للتحميل.</p>
       </div>
+
+      <section id="adminPanel" class="admin-panel hidden">
+        <div class="section-head">
+          <h2>لوحة التحكم</h2>
+          <span class="count">ADMIN PANEL</span>
+        </div>
+
+        <h3>إضافة أداة جديدة</h3>
+        <form id="toolForm" class="admin-form">
+          <input id="toolName" placeholder="اسم الأداة" required>
+          <textarea id="toolDescription" placeholder="وصف الأداة" required></textarea>
+          <input id="toolImage" type="url" placeholder="رابط صورة الأداة">
+          <input id="toolDownload" type="url" placeholder="رابط التحميل" required>
+          <button class="download" type="submit">إضافة الأداة</button>
+          <button id="cancelEdit" class="small-btn hidden" type="button">إلغاء التعديل</button>
+          <p id="adminMessage" class="message"></p>
+        </form>
+
+        <div class="section-head">
+          <h3>إدارة المدراء</h3>
+        </div>
+        <p class="muted">أدخل User ID لصديقك بعد تسجيل دخوله للموقع مرة واحدة.</p>
+        <form id="adminForm" class="admin-form">
+          <input id="newAdminId" placeholder="User ID الخاص بالصديق" required>
+          <button class="download" type="submit">إضافة مدير</button>
+          <p id="adminUsersMessage" class="message"></p>
+        </form>
+
+        <div id="adminsList"></div>
+      </section>
+
       <div class="section-head">
         <h2>الأدوات المتاحة</h2>
         <span id="toolCount" class="count">0 أدوات</span>
@@ -44,6 +79,7 @@
       <p id="toolsMessage" class="message"></p>
     </section>
   </main>
+
   <footer>GRoupDark <span>•</span> DIGITAL TOOLS</footer>
 </body>
 </html>
