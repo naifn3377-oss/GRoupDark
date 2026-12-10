@@ -171,6 +171,31 @@
     }
   }
 
+async function checkDiscordMembership() {
+  const { data: sessionData } =
+    await supabaseClient.auth.getSession();
+
+  const token = sessionData.session?.access_token;
+
+  if (!token) {
+    return { isMember: false };
+  }
+
+  const response = await fetch("/api/check-membership", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/json"
+    }
+  });
+
+  if (!response.ok) {
+    throw new Error("تعذر التحقق من عضوية Discord.");
+  }
+
+  return await response.json();
+}
+
   async function showSignedIn(user) {
     loginView.classList.add("hidden");
     toolsView.classList.remove("hidden");
